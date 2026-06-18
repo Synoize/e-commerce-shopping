@@ -255,9 +255,15 @@ const Profile = () => {
                           </span>
                         </div>
 
-                        <Link to={`/orders/${order._id}`} className="flex items-center gap-1 text-xs text-secondary font-semibold hover:underline">
-                          Track details <ArrowRight size={13} />
-                        </Link>
+                        {order.orderStatus === 'Pending' ? (
+                          <Link to={`/orders/${order._id}`} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-secondary hover:bg-secondary/95 text-white font-bold text-xs rounded-xl shadow-sm hover:-translate-y-0.5 transition-all mt-1">
+                            Pay Now <ArrowRight size={13} />
+                          </Link>
+                        ) : (
+                          <Link to={`/orders/${order._id}`} className="flex items-center gap-1 text-xs text-secondary font-semibold hover:underline mt-1">
+                            Track details <ArrowRight size={13} />
+                          </Link>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -279,95 +285,179 @@ const Profile = () => {
               </div>
 
               {showAddressForm && (
-                <form onSubmit={handleSaveAddress} className="mb-8 border border-slate-200 rounded-2xl p-5 bg-slate-50 text-left">
-                  <h4 className="font-bold text-sm text-slate-800">New Shipping Details</h4>
+                <form
+                  onSubmit={handleSaveAddress}
+                  className="mb-8 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-left"
+                >
+                  <h4 className="text-sm font-bold text-slate-800">
+                    New Shipping Details
+                  </h4>
 
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <div className="form-group relative">
-                      <label className="form-label text-xs text-slate-600 flex justify-between items-center">
-                        <span>Postal Code</span>
-                        {fetchingLocation && <span className="text-[10px] text-secondary font-bold animate-pulse">Resolving...</span>}
+                  {/* Postal + City */}
+                  <div className="mt-4 grid grid-cols-2 gap-4">
+                    <div
+                      className={`grid ${localities.length > 0
+                          ? "col-span-2 md:col-span-1 grid-cols-2"
+                          : "grid-cols-2 col-span-2 md:col-span-2"
+                        } gap-4`}>
+                      <div>
+                        <label className="mb-2 flex items-center justify-between text-xs font-medium text-slate-600">
+                          <span>Postal Code</span>
+
+                          {fetchingLocation && (
+                            <span className="animate-pulse text-[10px] font-bold text-secondary">
+                              Resolving...
+                            </span>
+                          )}
+                        </label>
+
+                        <input
+                          type="text"
+                          maxLength={6}
+                          value={postalCode}
+                          onChange={(e) =>
+                            setPostalCode(e.target.value.replace(/\D/g, ""))
+                          }
+                          placeholder="6-digit pincode"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-xs font-medium text-slate-600">
+                          City
+                        </label>
+
+                        <input
+                          type="text"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Localities */}
+                    {localities.length > 0 && (
+                      <div className='md:col-span-1 col-span-2'>
+                        <label className="mb-2 block text-xs font-medium text-slate-600">
+                          Select Locality / Area
+                        </label>
+
+                        <select
+                          onChange={(e) => {
+                            if (e.target.value) setStreet(e.target.value);
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                        >
+                          <option value="">Choose Locality</option>
+
+                          {localities.map((loc, idx) => (
+                            <option key={idx} value={loc.Name}>
+                              {loc.Name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {/* Street */}
+                    <div className='md:col-span-1 col-span-2'>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Street Address
                       </label>
+
                       <input
                         type="text"
-                        maxLength={6}
-                        value={postalCode}
-                        onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, ''))}
-                        placeholder="6-digit pincode"
-                        className="form-control"
+                        value={street}
+                        onChange={(e) => setStreet(e.target.value)}
+                        placeholder="Flat no., Building name, Street address"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
                       />
                     </div>
-                    <div className="form-group">
-                      <label className="form-label text-xs text-slate-600">Country</label>
-                      <input type="text" value={country} onChange={(e) => setCountry(e.target.value)} className="form-control" />
+
+                    {/* Landmark */}
+                    <div className='md:col-span-1 col-span-2'>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Landmark
+                      </label>
+
+                      <input
+                        type="text"
+                        value={landmark}
+                        onChange={(e) => setLandmark(e.target.value)}
+                        placeholder="Near park, temple, school, etc."
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                      />
+                    </div>
+
+                    {/* Country + State */}
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        State
+                      </label>
+
+                      <input
+                        type="text"
+                        value={state}
+                        onChange={(e) => setState(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Country
+                      </label>
+
+                      <input
+                        type="text"
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                      />
                     </div>
                   </div>
 
-                  {localities.length > 0 && (
-                    <div className="form-group">
-                      <label className="form-label text-xs text-slate-600 font-bold block mb-1">Select Locality / Area</label>
-                      <select
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val) {
-                            setStreet(val);
-                          }
-                        }}
-                        className="bg-white border border-slate-200 rounded-xl text-xs font-semibold px-4 py-2.5 w-full outline-none focus:border-secondary shadow-sm"
-                      >
-                        <option value="">-- Choose Locality --</option>
-                        {localities.map((loc, idx) => (
-                          <option key={idx} value={loc.Name}>
-                            {loc.Name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="form-group">
-                    <label className="form-label text-xs text-slate-600">Street Address</label>
+                  {/* Default */}
+                  <label className="mt-4 mb-4 flex cursor-pointer items-center gap-2 text-xs text-slate-500">
                     <input
-                      type="text"
-                      value={street}
-                      onChange={(e) => setStreet(e.target.value)}
-                      placeholder="Flat no., Building name, Street address"
-                      className="form-control"
+                      type="checkbox"
+                      checked={isDefault}
+                      onChange={(e) => setIsDefault(e.target.checked)}
+                      className="h-4 w-4 accent-secondary"
                     />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label text-xs text-slate-600">Landmark</label>
-                    <input
-                      type="text"
-                      value={landmark}
-                      onChange={(e) => setLandmark(e.target.value)}
-                      placeholder="E.g. Near main park, behind temple"
-                      className="form-control"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="form-group">
-                      <label className="form-label text-xs text-slate-600">City</label>
-                      <input type="text" value={city} onChange={(e) => setCity(e.target.value)} className="form-control" />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label text-xs text-slate-600">State</label>
-                      <input type="text" value={state} onChange={(e) => setState(e.target.value)} className="form-control" />
-                    </div>
-                  </div>
-
-                  <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none mb-4">
-                    <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="w-4 h-4 rounded text-secondary accent-secondary" />
                     <span>Mark as Default Address</span>
                   </label>
 
+                  {/* Buttons */}
                   <div className="flex gap-4">
-                    <button type="submit" className="flex items-center justify-center gap-1.5 px-4 py-2 bg-secondary hover:bg-secondary/95 text-white font-bold text-xs rounded-xl shadow-sm" disabled={savingAddress}>
-                      {savingAddress ? <div className="spinner"></div> : 'Save Address'}
+                    <button
+                      type="submit"
+                      disabled={savingAddress}
+                      className="flex items-center justify-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-secondary/95"
+                    >
+                      {savingAddress ? (
+                        <div className="spinner"></div>
+                      ) : (
+                        "Save Address"
+                      )}
                     </button>
-                    <button type="button" onClick={() => { setShowAddressForm(false); setStreet(''); setLandmark(''); setCity(''); setState(''); setPostalCode(''); setLocalities([]); setIsDefault(false); }} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 shadow-sm">
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddressForm(false);
+                        setStreet("");
+                        setLandmark("");
+                        setCity("");
+                        setState("");
+                        setPostalCode("");
+                        setLocalities([]);
+                        setIsDefault(false);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-sm hover:bg-slate-50"
+                    >
                       Cancel
                     </button>
                   </div>
@@ -406,96 +496,155 @@ const Profile = () => {
 
           {/* TAB 3: Account Settings */}
           {activeTab === 'profile' && (
-            <div>
-              <h2 className="text-lg font-bold font-display text-slate-800 mb-6">Account Settings</h2>
+           <div>
+  <h2 className="mb-6 text-lg font-bold font-display text-slate-800">
+    Account Settings
+  </h2>
 
-              <form onSubmit={handleUpdateProfile} className="flex flex-col gap-4 max-w-xl">
-                <div className="form-group mb-0">
-                  <label className="form-label text-xs text-slate-600">Full Name</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="form-control"
-                    required
-                  />
-                </div>
+  <form
+    onSubmit={handleUpdateProfile}
+    className="max-w-xl rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-5"
+  >
+    {/* Profile Info */}
+    <div>
+      <h4 className="mb-4 text-sm font-bold text-slate-800">
+        Personal Information
+      </h4>
 
-                <div className="form-group mb-0">
-                  <label className="form-label text-xs text-slate-600">Email Address</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="form-control"
-                    required
-                  />
-                </div>
+      <div className="space-y-4">
+        <div>
+          <label className="mb-2 block text-xs font-medium text-slate-600">
+            Full Name
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="form-control"
+            required
+          />
+        </div>
 
-                <div className="form-group mb-0">
-                  <label className="form-label text-xs text-slate-600">Phone Number</label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="form-control"
-                    required
-                  />
-                </div>
+        <div>
+          <label className="mb-2 block text-xs font-medium text-slate-600">
+            Email Address
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="form-control"
+            required
+          />
+        </div>
 
-                <hr className="border-slate-100 my-4" />
-                <h4 className="font-bold text-sm text-slate-800">Update Password</h4>
+        <div>
+          <label className="mb-2 block text-xs font-medium text-slate-600">
+            Phone Number
+          </label>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="form-control"
+            required
+          />
+        </div>
+      </div>
+    </div>
 
-                <div className="form-group mb-0">
-                  <label className="form-label text-xs text-slate-600">New Password (leave blank to keep current)</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 6 characters"
-                      className="form-control pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none"
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
+    {/* Divider */}
+    <hr className="border-slate-200" />
 
-                <div className="form-group mb-0">
-                  <label className="form-label text-xs text-slate-600">Confirm New Password</label>
-                  <div className="relative">
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Min 6 characters"
-                      className="form-control pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none"
-                    >
-                      {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
+    {/* Password Section */}
+    <div>
+      <h4 className="mb-4 text-sm font-bold text-slate-800">
+        Update Password
+      </h4>
 
-                <button
-                  type="submit"
-                  className={`bg-secondary hover:bg-secondary/95 text-white font-bold text-xs py-3.5 rounded-xl flex items-center justify-center transition-all shadow-sm ${updatingProfile ? 'opacity-40 cursor-not-allowed' : ''
-                    }`}
-                  disabled={updatingProfile}
-                >
-                  {updatingProfile ? <div className="spinner"></div> : 'Save Profile Changes'}
-                </button>
-              </form>
-            </div>
+      <div className="space-y-4">
+        {/* New Password */}
+        <div>
+          <label className="mb-2 block text-xs font-medium text-slate-600">
+            New Password
+          </label>
+
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Leave blank to keep current"
+              className="form-control pr-10"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              {showPassword ? (
+                <EyeOff size={16} />
+              ) : (
+                <Eye size={16} />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Confirm Password */}
+        <div>
+          <label className="mb-2 block text-xs font-medium text-slate-600">
+            Confirm New Password
+          </label>
+
+          <div className="relative">
+            <input
+              type={showConfirmPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) =>
+                setConfirmPassword(e.target.value)
+              }
+              placeholder="Re-enter password"
+              className="form-control pr-10"
+            />
+
+            <button
+              type="button"
+              onClick={() =>
+                setShowConfirmPassword(!showConfirmPassword)
+              }
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              {showConfirmPassword ? (
+                <EyeOff size={16} />
+              ) : (
+                <Eye size={16} />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {/* Save Button */}
+    <button
+      type="submit"
+      disabled={updatingProfile}
+      className={`w-full rounded-xl bg-secondary py-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-secondary/95 ${
+        updatingProfile
+          ? "cursor-not-allowed opacity-40"
+          : ""
+      }`}
+    >
+      {updatingProfile ? (
+        <div className="spinner mx-auto"></div>
+      ) : (
+        "Save Profile Changes"
+      )}
+    </button>
+  </form>
+</div>
           )}
         </main>
       </div>

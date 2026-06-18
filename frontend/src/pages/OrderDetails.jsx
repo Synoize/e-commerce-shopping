@@ -8,16 +8,20 @@ import {
   Package,
   Truck,
   RotateCcw,
-  CheckCircle2
+  CheckCircle2,
+  ShieldAlert
 } from 'lucide-react';
 import { apiCall } from '../utils/api.js';
 import { toast } from 'sonner';
+import ButtonLoader from '../components/ButtonLoader.jsx';
 
 const OrderDetails = () => {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [showSimModal, setShowSimModal] = useState(false);
 
   // Cancellation countdown state
   const [secondsRemaining, setSecondsRemaining] = useState(0);
@@ -95,6 +99,120 @@ const OrderDetails = () => {
     }
   };
 
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
+  const handlePayNow = async () => {
+    if (!order || order.orderStatus !== 'Pending') return;
+    
+    const isSimulated = order.paymentResult?.orderId?.startsWith('order_sim_');
+    
+    if (isSimulated) {
+      setShowSimModal(true);
+      return;
+    }
+
+    setPaying(true);
+    try {
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        toast.error('Failed to load Razorpay SDK. Check connection.');
+        setPaying(false);
+        return;
+      }
+
+      const options = {
+        key: order.razorpayKeyId || 'rzp_test_simulatedkeyid',
+        amount: (order.totalPrice - order.codAmountRemaining) * 100, // convert to paise
+        currency: 'INR',
+        name: 'Keep It',
+        description: `Retry Payment for Order #${order._id.substring(18)}`,
+        order_id: order.paymentResult.orderId,
+        handler: async (response) => {
+          setPaying(true);
+          try {
+            const verifyRes = await apiCall('/orders/verify', {
+              method: 'POST',
+              body: {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              }
+            });
+
+            if (verifyRes.success) {
+              toast.success('Payment successful! Order processed.');
+              fetchOrderDetails();
+            } else {
+              toast.error('Payment verification failed.');
+            }
+          } catch (verifyErr) {
+            toast.error(verifyErr.message || 'Payment verification failed');
+          } finally {
+            setPaying(false);
+          }
+        },
+        prefill: {
+          name: order.user?.name,
+          email: order.user?.email
+        },
+        theme: {
+          color: '#6366f1'
+        },
+        modal: {
+          ondismiss: () => {
+             toast.warning('Payment cancelled by customer');
+             setPaying(false);
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      toast.error(err.message || 'Failed to trigger payment modal');
+      setPaying(false);
+    }
+  };
+
+  const handleSimulatedPayment = async (status) => {
+    if (!order || order.orderStatus !== 'Pending') return;
+    setShowSimModal(false);
+    if (status === 'fail') {
+      toast.error('Simulated payment failed.');
+      return;
+    }
+
+    setPaying(true);
+    try {
+      const verifyRes = await apiCall('/orders/verify', {
+        method: 'POST',
+        body: {
+          razorpay_order_id: order.paymentResult.orderId,
+          razorpay_payment_id: `pay_sim_${Math.random().toString(36).substring(2, 11)}`,
+          razorpay_signature: 'sim_sig_dummy_signature_value'
+        }
+      });
+
+      if (verifyRes.success) {
+        toast.success('Simulated payment successful! Order processed.');
+        fetchOrderDetails();
+      }
+    } catch (err) {
+      toast.error(err.message || 'Failed to verify simulated payment');
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const formatTime = (totalSeconds) => {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
@@ -104,7 +222,7 @@ const OrderDetails = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="spinner"></div>
+        <ButtonLoader/>
       </div>
     );
   }
@@ -270,9 +388,26 @@ const OrderDetails = () => {
             </div>
             <hr className="border-slate-100 my-3" />
             <div className="flex justify-between items-center py-1">
-              <span className="font-semibold text-slate-700 text-sm">Total Paid</span>
-              <span className="font-display font-extrabold text-lg text-[#0C831F]">₹{order.totalPrice.toLocaleString('en-IN')}</span>
+              <span className="font-semibold text-slate-700 text-sm">Total Order Value</span>
+              <span className="font-display font-extrabold text-lg text-slate-800">₹{order.totalPrice.toLocaleString('en-IN')}</span>
             </div>
+            {order.paymentMethod === 'COD' ? (
+              <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-3.5 mt-3 space-y-2 text-left">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-medium">Booking Fee Paid (Online):</span>
+                  <span className="text-secondary font-bold">₹{(order.amountPaid || 0).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-medium">Cash on Delivery (COD) Due:</span>
+                  <span className="text-amber-600 font-extrabold">₹{(order.codAmountRemaining || 0).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-3.5 mt-3 text-left flex justify-between">
+                <span className="text-slate-500 font-medium">Amount Paid Online:</span>
+                <span className="text-secondary font-bold">₹{(order.amountPaid || 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
           </div>
 
           {/* Shipping Details */}
@@ -320,10 +455,56 @@ const OrderDetails = () => {
                   )}
                 </div>
               )}
+
+              {order.orderStatus === 'Pending' && (
+                <button
+                  onClick={handlePayNow}
+                  className="w-full mt-4 bg-secondary hover:bg-secondary/95 text-white font-bold rounded-xl py-3 text-xs shadow-sm transition-all duration-200 flex items-center justify-center gap-1.5"
+                  disabled={paying}
+                >
+                  {paying ? <div className="spinner"></div> : 'Complete Payment / Pay Now'}
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+      {/* RAZORPAY SIMULATION POPUP MODAL */}
+      {showSimModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200]">
+          <div className="bg-white border border-slate-200 rounded-3xl p-8 max-w-md w-full mx-4 text-center shadow-2xl animate-scale-up">
+            <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 mx-auto mb-4 border border-amber-100">
+              <ShieldAlert size={28} />
+            </div>
+            <h2 className="text-xl font-bold font-display text-slate-800">Razorpay Simulation Sandbox</h2>
+            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+              The application is running in **Simulation Mode** because no live API credentials were configured in your environment.
+            </p>
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl mt-4 p-4 text-left text-xs text-slate-650 space-y-1">
+              <p><strong>Razorpay Order ID:</strong> {order?.paymentResult?.orderId}</p>
+              <p><strong>Payment Method:</strong> {order?.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Online Payment'}</p>
+              <p><strong>Amount to Pay Online:</strong> ₹{(order?.totalPrice - order?.codAmountRemaining).toLocaleString('en-IN')}</p>
+              {order?.paymentMethod === 'COD' && (
+                <p><strong>Due at Delivery (COD):</strong> ₹{order?.codAmountRemaining.toLocaleString('en-IN')}</p>
+              )}
+            </div>
+            <div className="flex flex-col gap-3 mt-6">
+              <button
+                onClick={() => handleSimulatedPayment('success')}
+                className="w-full bg-[#0C831F] hover:bg-[#0a6d1a] text-white font-bold rounded-xl text-xs py-3 shadow-sm transition-colors"
+              >
+                Simulate Payment Success
+              </button>
+              <button
+                onClick={() => handleSimulatedPayment('fail')}
+                className="w-full bg-red-500 hover:bg-red-650 text-white font-bold rounded-xl text-xs py-3 shadow-sm transition-colors"
+              >
+                Simulate Payment Failure
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -42,6 +42,8 @@ const orderSchema = new mongoose.Schema({
   shippingPrice: { type: Number, required: true, default: 0.0 },
   taxPrice: { type: Number, required: true, default: 0.0 },
   totalPrice: { type: Number, required: true, default: 0.0 },
+  amountPaid: { type: Number, required: true, default: 0.0 },
+  codAmountRemaining: { type: Number, required: true, default: 0.0 },
   orderStatus: {
     type: String,
     enum: ['Pending', 'Paid', 'Processing', 'Shipped', 'Delivered', 'Cancelled'],

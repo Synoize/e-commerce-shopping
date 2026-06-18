@@ -1,5 +1,7 @@
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
+import dotenv from "dotenv";
+dotenv.config();
 
 let razorpayInstance = null;
 const isSimulationMode = !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET;

@@ -58,6 +58,10 @@ export const createOrder = async (req, res, next) => {
     const taxPrice = Math.round(itemsPrice * 0.18 * 100) / 100;
     const totalPrice = itemsPrice + shippingPrice + taxPrice;
 
+    const paymentMethod = req.body.paymentMethod === 'COD' ? 'COD' : 'Online';
+    const codBookingFee = Number(process.env.COD_BOOKING_FEE) || 49;
+    const onlinePayAmount = paymentMethod === 'COD' ? codBookingFee : totalPrice;
+
     // Create mongoose order template
     const order = new Order({
       user: req.user._id,
@@ -67,11 +71,14 @@ export const createOrder = async (req, res, next) => {
       itemsPrice,
       shippingPrice,
       taxPrice,
-      totalPrice
+      totalPrice,
+      paymentMethod,
+      amountPaid: 0,
+      codAmountRemaining: paymentMethod === 'COD' ? Math.max(0, totalPrice - onlinePayAmount) : 0
     });
 
     // Generate Razorpay Order
-    const rzpOrder = await createRazorpayOrder(totalPrice, order._id.toString());
+    const rzpOrder = await createRazorpayOrder(onlinePayAmount, order._id.toString());
     
     // Assign Razorpay Order details
     order.paymentResult = {
@@ -83,7 +90,13 @@ export const createOrder = async (req, res, next) => {
     
     res.status(201).json({
       order: createdOrder,
-      razorpayOrder: rzpOrder
+      razorpayOrder: {
+        id: rzpOrder.id,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency,
+        isSimulated: !!rzpOrder.isSimulated,
+        key: process.env.RAZORPAY_KEY_ID || 'rzp_test_simulatedkeyid'
+      }
     });
   } catch (error) {
     next(error);
@@ -112,9 +125,13 @@ export const verifyPayment = async (req, res, next) => {
       return res.status(404).json({ message: 'Associated order not found' });
     }
 
-    // Check if already paid
-    if (order.orderStatus === 'Paid') {
-      return res.json({ success: true, message: 'Order already processed', order });
+    // Check if already paid or processed
+    if (['Paid', 'Processing', 'Shipped', 'Delivered'].includes(order.orderStatus)) {
+      return res.json({ success: true, message: 'Order already processed', order: updatedProductDetails(order) });
+    }
+
+    if (order.orderStatus !== 'Pending') {
+      return res.status(400).json({ message: `Cannot process payment for an order with status: ${order.orderStatus}` });
     }
 
     // Deduct stocks
@@ -130,6 +147,11 @@ export const verifyPayment = async (req, res, next) => {
     order.paymentResult.status = 'Paid';
     order.paymentResult.paidAt = Date.now();
     order.orderStatus = 'Paid';
+
+    const codBookingFee = Number(process.env.COD_BOOKING_FEE) || 49;
+    const onlinePayAmount = order.paymentMethod === 'COD' ? codBookingFee : order.totalPrice;
+    order.amountPaid = onlinePayAmount;
+    order.codAmountRemaining = order.paymentMethod === 'COD' ? Math.max(0, order.totalPrice - onlinePayAmount) : 0;
 
     // Dispatch order to Shiprocket
     try {
@@ -264,7 +286,10 @@ export const getOrderById = async (req, res, next) => {
       return res.status(403).json({ message: 'Not authorized to view this order' });
     }
 
-    res.json(updatedProductDetails(order));
+    const orderObj = updatedProductDetails(order);
+    orderObj.razorpayKeyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_simulatedkeyid';
+
+    res.json(orderObj);
   } catch (error) {
     next(error);
   }
