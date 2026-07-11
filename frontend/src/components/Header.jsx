@@ -323,8 +323,8 @@ const Header = () => {
               </div>
 
               {user ? (
-                <Link to="/profile" className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200 text-secondary">
-                  <User size={16} />
+                <Link to="/profile" className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-white">
+                  <User size={16} strokeWidth={1.5}/>
                 </Link>
               ) : (
                 <Link to="/login" className="text-xs px-3 py-1 rounded-lg border border-secondary hover:text-secondary/80 font-semibold text-secondary">Sign In</Link>
@@ -401,7 +401,7 @@ const Header = () => {
           <ShoppingBag size={20} strokeWidth={1} />
           <span className="text-[10px] font-semibold">Categories</span>
         </Link>
-        <button onClick={() => navigate('/products')} className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-secondary transition-colors">
+        <button onClick={() => setShowSearch(!showSearch)} className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-secondary transition-colors">
           <Search size={20} strokeWidth={1} />
           <span className="text-[10px] font-semibold">Search</span>
         </button>

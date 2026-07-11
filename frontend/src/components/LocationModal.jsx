@@ -9,7 +9,10 @@ const LocationModal = () => {
     deliveryAddress,
     locationModalOpen,
     setPincodeAndAddress,
-    setLocationModalOpen
+    setLocationModalOpen,
+    user,
+    addresses,
+    addAddress
   } = useAuthStore();
 
   const [pincodeInput, setPincodeInput] = useState('');
@@ -94,7 +97,11 @@ const LocationModal = () => {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    let addressPayload = null;
+    let formattedAddress = '';
+    let finalPincode = '';
+
     if (manualMode) {
       if (!manualPincodeInput || manualPincodeInput.length !== 6) {
         toast.error('Please enter a 6-digit pincode');
@@ -104,20 +111,53 @@ const LocationModal = () => {
         toast.error('Please enter your area / city name');
         return;
       }
-      const formattedAddress = `${manualAddressInput.trim()}, (${manualPincodeInput})`;
-      setPincodeAndAddress(manualPincodeInput, formattedAddress);
-      toast.success('Delivery location set successfully!');
-      setLocationModalOpen(false);
+      formattedAddress = `${manualAddressInput.trim()}, (${manualPincodeInput})`;
+      finalPincode = manualPincodeInput;
+      addressPayload = {
+        street: manualAddressInput.split(',')[0]?.trim() || manualAddressInput,
+        city: (manualAddressInput.split(',')[1]?.trim() || manualAddressInput.split(',')[0]?.trim() || 'City').trim(),
+        state: (manualAddressInput.split(',')[2]?.trim() || 'State').trim(),
+        postalCode: manualPincodeInput,
+        country: 'India'
+      };
     } else {
       if (!selectedOffice) {
         toast.error('Please select a locality');
         return;
       }
-      const formattedAddress = `${selectedOffice.Name}, ${selectedOffice.District}, ${selectedOffice.State}`;
-      setPincodeAndAddress(pincodeInput, formattedAddress);
-      toast.success('Delivery location set successfully!');
-      setLocationModalOpen(false);
+      formattedAddress = `${selectedOffice.Name}, ${selectedOffice.District}, ${selectedOffice.State}`;
+      finalPincode = pincodeInput;
+      addressPayload = {
+        street: selectedOffice.Name,
+        city: selectedOffice.District,
+        state: selectedOffice.State,
+        postalCode: pincodeInput,
+        country: 'India'
+      };
     }
+
+    setPincodeAndAddress(finalPincode, formattedAddress, addressPayload);
+
+    if (user) {
+      const exists = addresses.some(
+        addr => addr.postalCode === addressPayload.postalCode &&
+        addr.street.toLowerCase() === addressPayload.street.toLowerCase()
+      );
+      if (!exists) {
+        try {
+          await addAddress({ ...addressPayload, isDefault: addresses.length === 0 });
+          toast.success('Delivery location saved to your profile!');
+        } catch (err) {
+          console.error('Failed to save address to profile:', err);
+        }
+      } else {
+        toast.success('Delivery location set successfully!');
+      }
+    } else {
+      toast.success('Delivery location set successfully!');
+    }
+
+    setLocationModalOpen(false);
   };
 
   const handleBackdropClick = (e) => {

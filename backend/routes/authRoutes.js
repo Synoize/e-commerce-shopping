@@ -7,6 +7,7 @@ import {
   updateUserProfile,
   addUserAddress,
   removeUserAddress,
+  updateUserAddress,
   forgotPassword,
   resetPassword
 } from '../controllers/authController.js';
@@ -29,6 +30,7 @@ router.route('/addresses')
   .post(protect, addUserAddress);
 
 router.route('/addresses/:id')
+  .put(protect, updateUserAddress)
   .delete(protect, removeUserAddress);
 
 export default router;

@@ -7,6 +7,7 @@ import { apiCall } from '../utils/api.js';
 import SEO from '../components/SEO.jsx';
 import { toast } from 'sonner';
 import ButtonLoader from '../components/ButtonLoader.jsx';
+import { openRazorpayPayment } from '../utils/razorpay.js';
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -119,17 +120,6 @@ const Checkout = () => {
     return addresses.find(a => a._id === selectedAddressId);
   };
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
   const handlePlaceOrder = async () => {
     const shippingAddress = getSelectedAddress();
     if (!shippingAddress) {
@@ -164,59 +154,26 @@ const Checkout = () => {
         return;
       }
 
-      const scriptLoaded = await loadRazorpayScript();
-      if (!scriptLoaded) {
-        toast.error('Failed to load Razorpay SDK. Check connection.');
-        setPlacingOrder(false);
-        return;
-      }
-
-      const options = {
-        key: razorpayOrder.key || 'rzp_test_simulatedkeyid',
+      await openRazorpayPayment({
+        key: razorpayOrder.key,
         amount: razorpayOrder.amount,
         currency: razorpayOrder.currency,
-        name: 'AirBebin Tech Store',
+        orderId: razorpayOrder.id,
         description: `Payment for Order #${order._id.substring(18)}`,
-        order_id: razorpayOrder.id,
-        handler: async (response) => {
-          try {
-            const verifyRes = await apiCall('/orders/verify', {
-              method: 'POST',
-              body: {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              }
-            });
-
-            if (verifyRes.success) {
-              clearCart();
-              toast.success('Payment successful! Order processed.');
-              navigate(`/profile`);
-            } else {
-              toast.error('Payment verification failed.');
-            }
-          } catch (verifyErr) {
-            toast.error(verifyErr.message || 'Payment verification failed');
-          }
-        },
         prefill: {
           name: user.name,
           email: user.email
         },
-        theme: {
-          color: '#6366f1'
+        onSuccess: async () => {
+          clearCart();
+          navigate(`/profile`);
         },
-        modal: {
-          ondismiss: () => {
-            toast.warning('Payment cancelled by customer');
-            setPlacingOrder(false);
-          }
-        }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
+        onDismiss: () => {
+          setPlacingOrder(false);
+        },
+        onStart: () => setPlacingOrder(true),
+        onEnd: () => setPlacingOrder(false)
+      });
     } catch (err) {
       toast.error(err.message || 'Failed to place order');
       setPlacingOrder(false);
@@ -346,6 +303,29 @@ const Checkout = () => {
                           />
                         </div>
                       </div>
+
+                      {/* Locality Selector if localities exist */}
+                      {localities.length > 0 && (
+                        <div className="mt-4 text-left">
+                          <label className="mb-2 block text-xs font-bold text-slate-655">
+                            Select Area / Locality
+                          </label>
+                          <select
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val) setStreet(val);
+                            }}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                          >
+                            <option value="">Choose Locality</option>
+                            {localities.map((loc, idx) => (
+                              <option key={idx} value={loc.Name}>
+                                {loc.Name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       {/* Street + Landmark */}
                       <div className="mt-4 grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2">
@@ -559,6 +539,29 @@ const Checkout = () => {
                             />
                           </div>
                         </div>
+
+                        {/* Locality Selector if localities exist */}
+                        {localities.length > 0 && (
+                          <div className="mt-4 text-left">
+                            <label className="mb-2 block text-xs font-bold text-slate-655">
+                              Select Area / Locality
+                            </label>
+                            <select
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val) setStreet(val);
+                              }}
+                              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                            >
+                              <option value="">Choose Locality</option>
+                              {localities.map((loc, idx) => (
+                                <option key={idx} value={loc.Name}>
+                                  {loc.Name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
 
                         {/* Street + Landmark */}
                         <div className="mt-4 grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2">

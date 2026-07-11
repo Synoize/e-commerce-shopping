@@ -12,11 +12,13 @@ export const useAuthStore = create((set, get) => ({
   deliveryAddress: localStorage.getItem('userAddress') || null,
   locationModalOpen: false,
 
-  setPincodeAndAddress: (pincode, address) => {
+  setPincodeAndAddress: (pincode, address, structuredAddress) => {
     if (pincode) localStorage.setItem('userPincode', pincode);
     else localStorage.removeItem('userPincode');
     if (address) localStorage.setItem('userAddress', address);
     else localStorage.removeItem('userAddress');
+    if (structuredAddress) localStorage.setItem('guestAddressData', JSON.stringify(structuredAddress));
+    else localStorage.removeItem('guestAddressData');
     set({ pincode, deliveryAddress: address });
   },
 
@@ -54,6 +56,25 @@ export const useAuthStore = create((set, get) => ({
         loading: false,
         isAuthChecked: true
       });
+
+      // Sync guest address if exists
+      const guestAddrStr = localStorage.getItem('guestAddressData');
+      if (guestAddrStr) {
+        try {
+          const guestAddr = JSON.parse(guestAddrStr);
+          const exists = profileAddresses.some(
+            addr => addr.postalCode === guestAddr.postalCode &&
+            addr.street.toLowerCase() === guestAddr.street.toLowerCase()
+          );
+          if (!exists) {
+            await get().addAddress({ ...guestAddr, isDefault: profileAddresses.length === 0 });
+          }
+          localStorage.removeItem('guestAddressData');
+        } catch (syncErr) {
+          console.error('Failed to sync guest address on auth check:', syncErr);
+        }
+      }
+
       return profile;
     } catch (err) {
       set({ user: null, addresses: [], wishlist: [], loading: false, isAuthChecked: true });
@@ -143,6 +164,21 @@ export const useAuthStore = create((set, get) => ({
     try {
       const addresses = await apiCall(`/auth/addresses/${addressId}`, {
         method: 'DELETE'
+      });
+      set({ addresses, loading: false });
+      return addresses;
+    } catch (err) {
+      set({ error: err.message, loading: false });
+      throw err;
+    }
+  },
+
+  updateAddress: async (addressId, addressData) => {
+    set({ loading: true, error: null });
+    try {
+      const addresses = await apiCall(`/auth/addresses/${addressId}`, {
+        method: 'PUT',
+        body: addressData
       });
       set({ addresses, loading: false });
       return addresses;

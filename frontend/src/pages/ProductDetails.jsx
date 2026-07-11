@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Star, Heart, ShoppingCart, ShieldCheck, MessageSquare, Plus, Minus, Frown, ShoppingBag, Truck, MapPin, ChevronRight } from 'lucide-react';
+import { Star, Heart, ShoppingCart, ShieldCheck, MessageSquare, Plus, Minus, Frown, ShoppingBag, Truck, MapPin, ChevronRight, ChevronDown, ChevronUp, Pen, PenLine, X } from 'lucide-react';
 import { useProductStore } from '../store/useProductStore.js';
 import { useAuthStore } from '../store/useAuthStore.js';
 import { useCartStore } from '../store/useCartStore.js';
@@ -28,6 +28,7 @@ const ProductDetails = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -99,6 +100,7 @@ const ProductDetails = () => {
       toast.success('Review submitted successfully');
       setReviewComment('');
       setReviewRating(5);
+      setShowReviewForm(false);
       // Reload product details to show new review
       fetchProductById(product._id);
     } catch (err) {
@@ -161,7 +163,7 @@ const ProductDetails = () => {
         {/* Left Column: Image Panels */}
         <div className='md:sticky md:top-32'>
           <div className="relative bg-white border rounded-3xl h-[300px] md:h-[440px] flex items-center justify-center shadow-sm overflow-hidden ">
-            <img src={activeImage || product.images[0]} alt={product.name} className="max-h-full object-contain" />
+            <img src={activeImage || product.images[0]} alt={product.name} className="h-full w-full object-contain" />
 
             <button
               onClick={handleWishlistToggle}
@@ -407,24 +409,33 @@ const ProductDetails = () => {
 
       {/* Reviews Section */}
       <section className="mt-12">
-        <h2 className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
-            <MessageSquare
-              size={18}
-              strokeWidth={1}
-              className="text-secondary"
-            />
-            <span className="text-lg sm:text-xl font-bold font-display text-slate-800">
-              Customer Reviews
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <MessageSquare
+                size={18}
+                strokeWidth={1}
+                className="text-secondary"
+              />
+              <h2 className="text-lg sm:text-xl font-bold font-display text-slate-800">
+                Customer Reviews
+              </h2>
+            </div>
+
+            <span className="text-xs text-slate-500 mt-1">
+              {product?.reviews?.length || 0}{" "}
+              {product?.reviews?.length === 1 ? "Review" : "Reviews"}
             </span>
           </div>
 
-          <span className="text-xs text-slate-500 font-normal">
-            {product?.reviews?.length === 1 ? 'Review' : 'Reviews'} ({product?.reviews?.length || 0})
-          </span>
-        </h2>
-
-        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-6 sm:gap-12 items-start max-h-[60vh] overflow-y-auto">
+          <button
+            onClick={() => setShowReviewForm(!showReviewForm)}
+            className="text-sm sm:text-base flex gap-2 font-display text-slate-800 hover:underline transition"
+          >
+            <PenLine size={18} /> <span className='hidden sm:inline'>Write a Review</span>
+          </button>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-6 sm:gap-12 items-start min-h-[48vh] max-h-[68vh] overflow-y-auto">
           {/* Reviews List */}
           <div className="max-h-[450px] overflow-y-auto pr-2 space-y-4">
             {product.reviews.length === 0 ? (
@@ -455,85 +466,116 @@ const ProductDetails = () => {
           </div>
 
           {/* Add Review Panel */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6">
-            <h3 className="text-base font-bold font-display text-slate-800">Write a Review</h3>
-            {user ? (
-              userHasReviewed ? (
-                <div className="bg-secondary/5 border border-secondary/10 rounded-xl p-4 text-xs text-slate-500 mt-4">
-                  <p>You have already submitted a review for this product.</p>
-                </div>
-              ) : (
-                <form onSubmit={submitReviewHandler} className="mt-4 space-y-4">
+          {showReviewForm && (
+            <div className="mt-4 border border-slate-200 bg-white p-6 rounded-2xl shadow-sm">
 
-                  {/* Rating */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Rate this product
-                    </label>
+              {/* Header */}
+              <div className="flex items-center justify-between mb-5 pb-3 border-b">
+                <h3 className="text-lg font-bold font-display text-slate-800">
+                  Write a Review
+                </h3>
 
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          type="button"
-                          key={star}
-                          onClick={() => setReviewRating(star)}
-                          className="transition-transform hover:scale-110"
-                        >
-                          <Star
-                            size={28}
-                            className={
-                              star <= reviewRating
-                                ? "fill-yellow-400 text-yellow-400"
-                                : "text-slate-300"
-                            }
-                          />
-                        </button>
-                      ))}
+                <button
+                  onClick={() => setShowReviewForm(false)}
+                  className="text-sm text-slate-400 hover:text-slate-700"
+                >
+                   <X size={18} />
+                </button>
+              </div>
+
+              {user ? (
+                userHasReviewed ? (
+                  <div className="bg-secondary/5 border border-secondary/10 rounded-xl p-4 text-sm text-slate-600">
+                    You have already submitted a review for this product.
+                  </div>
+                ) : (
+                  <form onSubmit={submitReviewHandler} className="space-y-5">
+
+                    {/* Rating */}
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Rate this product
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            type="button"
+                            key={star}
+                            onClick={() => setReviewRating(star)}
+                            className="transition-transform hover:scale-110"
+                          >
+                            <Star
+                              size={28}
+                              className={
+                                star <= reviewRating
+                                  ? "fill-yellow-400 text-yellow-400"
+                                  : "text-slate-300"
+                              }
+                            />
+                          </button>
+                        ))}
+                      </div>
+
+                      {reviewRating > 0 && (
+                        <p className="text-xs text-slate-500 mt-2">
+                          {{
+                            1: "Terrible",
+                            2: "Poor",
+                            3: "Average",
+                            4: "Very Good",
+                            5: "Excellent",
+                          }[reviewRating]}
+                        </p>
+                      )}
                     </div>
 
-                    <p className="text-xs text-slate-500 mt-1">
-                      {reviewRating === 5 && "Excellent"}
-                      {reviewRating === 4 && "Very Good"}
-                      {reviewRating === 3 && "Average"}
-                      {reviewRating === 2 && "Poor"}
-                      {reviewRating === 1 && "Terrible"}
-                    </p>
-                  </div>
+                    {/* Comment */}
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Your Review
+                      </label>
 
-                  {/* Comment */}
-                  <div>
-                    <textarea
-                      rows={4}
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      placeholder="Share your experience with this product..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-secondary focus:bg-white resize-none"
-                    />
-                  </div>
+                      <textarea
+                        rows={4}
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder="Share your experience with this product..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-secondary focus:bg-white resize-none"
+                      />
+                    </div>
 
-                  {/* Submit */}
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className={`w-full h-12 rounded-2xl font-semibold text-sm transition-all ${submittingReview
-                      ? "bg-slate-300 text-white cursor-not-allowed"
-                      : "bg-secondary hover:bg-secondary/90 text-white"
-                      }`}
+                    {/* Submit */}
+                    <button
+                      type="submit"
+                      disabled={submittingReview}
+                      className={`w-full h-12 rounded-2xl font-semibold text-sm transition-all ${submittingReview
+                          ? "bg-slate-300 text-white cursor-not-allowed"
+                          : "bg-secondary hover:bg-secondary/90 text-white"
+                        }`}
+                    >
+                      {submittingReview ? (
+                        <div className="spinner mx-auto"></div>
+                      ) : (
+                        "Submit Review"
+                      )}
+                    </button>
+                  </form>
+                )
+              ) : (
+                <div className="bg-amber-500/5 border border-amber-500/10 rounded-xl p-4 text-sm text-slate-600 leading-relaxed">
+                  Please{" "}
+                  <Link
+                    to="/login"
+                    className="text-secondary hover:underline font-semibold"
                   >
-                    {submittingReview ? (
-                      <div className="spinner mx-auto"></div>
-                    ) : (
-                      "Submit Review"
-                    )}
-                  </button>
-                </form>
-              )
-            ) : (
-              <div className="bg-amber-500/5 border border-amber-500/10 rounded-xl p-4 text-xs text-slate-500 mt-4 leading-relaxed">
-                <p>Please <Link to="/login" className="text-secondary hover:underline font-bold">login</Link> to submit a review.</p>
-              </div>
-            )}
-          </div>
+                    login
+                  </Link>{" "}
+                  to submit a review.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

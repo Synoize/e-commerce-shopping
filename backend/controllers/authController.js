@@ -247,6 +247,57 @@ export const removeUserAddress = async (req, res, next) => {
   }
 };
 
+// @desc    Update address in user profile
+// @route   PUT /api/auth/addresses/:id
+// @access  Private
+export const updateUserAddress = async (req, res, next) => {
+  try {
+    const parsed = addressSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ 
+        message: 'Invalid address data', 
+        errors: parsed.error.flatten().fieldErrors 
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const address = user.addresses.id(req.params.id);
+    if (!address) {
+      return res.status(404).json({ message: 'Address not found' });
+    }
+
+    // If marked as default, set others to false
+    if (parsed.data.isDefault) {
+      user.addresses.forEach(addr => {
+        addr.isDefault = false;
+      });
+    }
+
+    // Update fields
+    address.street = parsed.data.street;
+    address.landmark = parsed.data.landmark || '';
+    address.city = parsed.data.city;
+    address.state = parsed.data.state;
+    address.postalCode = parsed.data.postalCode;
+    address.country = parsed.data.country || 'India';
+    address.isDefault = parsed.data.isDefault ?? address.isDefault;
+
+    // If we have addresses left and none is default, make the first one default
+    if (user.addresses.length > 0 && !user.addresses.some(a => a.isDefault)) {
+      user.addresses[0].isDefault = true;
+    }
+
+    await user.save();
+    res.json(user.addresses);
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Request forgot password link / token
 // @route   POST /api/auth/forgot-password
 // @access  Public

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { User, MapPin, ShoppingBag, Plus, Trash2, ArrowRight, Phone, Eye, EyeOff, UserRoundCheck, X } from 'lucide-react';
+import { User, MapPin, ShoppingBag, Plus, Trash2, ArrowRight, Phone, Eye, EyeOff, UserRoundCheck, X, Pencil } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore.js';
 import { apiCall } from '../utils/api.js';
 import SEO from '../components/SEO.jsx';
@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import ButtonLoader from '../components/ButtonLoader.jsx';
 
 const Profile = () => {
-  const { user, addresses, addAddress, removeAddress, updateProfile, checkAuth } = useAuthStore();
+  const { user, addresses, addAddress, removeAddress, updateAddress, updateProfile, checkAuth } = useAuthStore();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState('orders'); // tabs: orders, addresses, profile
@@ -37,6 +37,7 @@ const Profile = () => {
   const [fetchingLocation, setFetchingLocation] = useState(false);
   const [landmark, setLandmark] = useState('');
   const [localities, setLocalities] = useState([]);
+  const [editingAddressId, setEditingAddressId] = useState(null);
 
   const loadOrders = async () => {
     setLoadingOrders(true);
@@ -134,9 +135,16 @@ const Profile = () => {
     }
     setSavingAddress(true);
     try {
-      await addAddress({ street, landmark, city, state, postalCode, country, isDefault });
-      toast.success('Address saved successfully');
+      const addressPayload = { street, landmark, city, state, postalCode, country, isDefault };
+      if (editingAddressId) {
+        await updateAddress(editingAddressId, addressPayload);
+        toast.success('Address updated successfully');
+      } else {
+        await addAddress(addressPayload);
+        toast.success('Address saved successfully');
+      }
       setShowAddressForm(false);
+      setEditingAddressId(null);
       setStreet('');
       setLandmark('');
       setCity('');
@@ -149,6 +157,18 @@ const Profile = () => {
     } finally {
       setSavingAddress(false);
     }
+  };
+
+  const handleEditAddress = (addr) => {
+    setEditingAddressId(addr._id);
+    setStreet(addr.street);
+    setLandmark(addr.landmark || '');
+    setCity(addr.city);
+    setState(addr.state);
+    setPostalCode(addr.postalCode);
+    setCountry(addr.country || 'India');
+    setIsDefault(addr.isDefault || false);
+    setShowAddressForm(true);
   };
 
   const handleDeleteAddress = async (addrId) => {
@@ -290,83 +310,75 @@ const Profile = () => {
                   className="mb-8 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-left"
                 >
                   <h4 className="text-sm font-bold text-slate-800">
-                    New Shipping Details
+                    {editingAddressId ? "Edit Shipping Details" : "New Shipping Details"}
                   </h4>
 
-                  {/* Postal + City */}
-                  <div className="mt-4 grid grid-cols-2 gap-4">
-                    <div
-                      className={`grid ${localities.length > 0
-                          ? "col-span-2 md:col-span-1 grid-cols-2"
-                          : "grid-cols-2 col-span-2 md:col-span-2"
-                        } gap-4`}>
-                      <div>
-                        <label className="mb-2 flex items-center justify-between text-xs font-medium text-slate-600">
-                          <span>Postal Code</span>
-
-                          {fetchingLocation && (
-                            <span className="animate-pulse text-[10px] font-bold text-secondary">
-                              Resolving...
-                            </span>
-                          )}
-                        </label>
-
-                        <input
-                          type="text"
-                          maxLength={6}
-                          value={postalCode}
-                          onChange={(e) =>
-                            setPostalCode(e.target.value.replace(/\D/g, ""))
-                          }
-                          placeholder="6-digit pincode"
-                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-xs font-medium text-slate-600">
-                          City
-                        </label>
-
-                        <input
-                          type="text"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
-                        />
-                      </div>
+                  {/* PIN Code & City */}
+                  <div className="mt-4 grid gap-3 sm:gap-4 grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        <span>PIN Code</span>
+                        {fetchingLocation && (
+                          <span className="text-[10px] text-secondary font-bold animate-pulse ml-2">
+                            Resolving...
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={postalCode}
+                        onChange={(e) =>
+                          setPostalCode(e.target.value.replace(/\D/g, ""))
+                        }
+                        placeholder="6-digit pincode"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary font-bold tracking-wider"
+                      />
                     </div>
 
-                    {/* Localities */}
-                    {localities.length > 0 && (
-                      <div className='md:col-span-1 col-span-2'>
-                        <label className="mb-2 block text-xs font-medium text-slate-600">
-                          Select Locality / Area
-                        </label>
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        City
+                      </label>
+                      <input
+                        type="text"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="City"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                      />
+                    </div>
+                  </div>
 
-                        <select
-                          onChange={(e) => {
-                            if (e.target.value) setStreet(e.target.value);
-                          }}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
-                        >
-                          <option value="">Choose Locality</option>
+                  {/* Locality Selector if localities exist */}
+                  {localities.length > 0 && (
+                    <div className="mt-4">
+                      <label className="mb-2 block text-xs font-bold text-slate-655">
+                        Select Area / Locality
+                      </label>
+                      <select
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val) setStreet(val);
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
+                      >
+                        <option value="">Choose Locality</option>
+                        {localities.map((loc, idx) => (
+                          <option key={idx} value={loc.Name}>
+                            {loc.Name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                          {localities.map((loc, idx) => (
-                            <option key={idx} value={loc.Name}>
-                              {loc.Name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {/* Street */}
-                    <div className='md:col-span-1 col-span-2'>
+                  {/* Street + Landmark */}
+                  <div className="mt-4 grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2">
+                    <div>
                       <label className="mb-2 block text-xs font-medium text-slate-600">
                         Street Address
                       </label>
-
                       <input
                         type="text"
                         value={street}
@@ -376,12 +388,10 @@ const Profile = () => {
                       />
                     </div>
 
-                    {/* Landmark */}
-                    <div className='md:col-span-1 col-span-2'>
+                    <div>
                       <label className="mb-2 block text-xs font-medium text-slate-600">
                         Landmark
                       </label>
-
                       <input
                         type="text"
                         value={landmark}
@@ -390,17 +400,19 @@ const Profile = () => {
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
                       />
                     </div>
+                  </div>
 
-                    {/* Country + State */}
+                  {/* State + Country */}
+                  <div className="mt-4 grid gap-3 sm:gap-4 grid-cols-2">
                     <div>
                       <label className="mb-2 block text-xs font-medium text-slate-600">
                         State
                       </label>
-
                       <input
                         type="text"
                         value={state}
                         onChange={(e) => setState(e.target.value)}
+                        placeholder="State"
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
                       />
                     </div>
@@ -409,17 +421,17 @@ const Profile = () => {
                       <label className="mb-2 block text-xs font-medium text-slate-600">
                         Country
                       </label>
-
                       <input
                         type="text"
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
+                        placeholder="Country"
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-secondary"
                       />
                     </div>
                   </div>
 
-                  {/* Default */}
+                  {/* Default checkbox */}
                   <label className="mt-4 mb-4 flex cursor-pointer items-center gap-2 text-xs text-slate-500">
                     <input
                       type="checkbox"
@@ -440,7 +452,7 @@ const Profile = () => {
                       {savingAddress ? (
                         <div className="spinner"></div>
                       ) : (
-                        "Save Address"
+                        editingAddressId ? "Update Address" : "Save Address"
                       )}
                     </button>
 
@@ -448,6 +460,7 @@ const Profile = () => {
                       type="button"
                       onClick={() => {
                         setShowAddressForm(false);
+                        setEditingAddressId(null);
                         setStreet("");
                         setLandmark("");
                         setCity("");
@@ -469,15 +482,39 @@ const Profile = () => {
               ) : (
                 <div className="space-y-4">
                   {addresses.map(addr => (
-                    <div key={addr._id} className="relative flex items-start justify-between gap-4 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm">
-                      <div>
-                        <span className="absolute top-4 right-4 bg-slate-100 text-[9px] font-bold uppercase px-2 py-0.5 rounded text-slate-500">
-                          {addr.isDefault ? 'Default Address' : 'Shipping Address'}
-                        </span>
-                        <p className="text-xs text-slate-800 font-semibold">{addr.street}</p>
-                        {addr.landmark && <p className="text-xs text-slate-500 mt-0.5"><span className="font-semibold text-slate-600">Landmark:</span> {addr.landmark}</p>}
-                        <p className="text-xs text-slate-500 mt-1">{addr.city}, {addr.state} - {addr.postalCode}, {addr.country}</p>
-                      </div>
+                    <div key={addr._id} className="relative rounded-xl border border-slate-200 bg-slate-50 p-4 pb-5 shadow-sm pr-16">
+                      <span className="absolute right-3 top-3 bg-slate-100 text-[10px] font-bold uppercase px-2 py-1 rounded text-slate-500">
+                        {addr.isDefault ? "Default" : "Shipping"}
+                      </span>
+
+                      <h4 className="text-sm font-bold text-slate-800">
+                        Delivery Address
+                      </h4>
+
+                      <p className="mt-1 text-xs font-bold text-slate-700">
+                        {addr.street}
+                      </p>
+
+                      {addr.landmark && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          <span className="font-bold text-slate-700">Landmark:</span>{" "}
+                          {addr.landmark}
+                        </p>
+                      )}
+
+                      <p className="mt-1 text-xs text-slate-500">
+                        {addr.city}, {addr.state} -{" "}
+                        {addr.postalCode}, {addr.country}
+                      </p>
+
+                      {/* Edit Button */}
+                      <button
+                        onClick={() => handleEditAddress(addr)}
+                        className="absolute bottom-3 right-4 flex items-center gap-1 text-[10px] text-secondary font-bold hover:underline"
+                        title="Edit Address"
+                      >
+                        <Pencil size={11} /> Edit
+                      </button>
 
                       {/* Remove Button */}
                       <button
@@ -496,155 +533,154 @@ const Profile = () => {
 
           {/* TAB 3: Account Settings */}
           {activeTab === 'profile' && (
-           <div>
-  <h2 className="mb-6 text-lg font-bold font-display text-slate-800">
-    Account Settings
-  </h2>
+            <div>
+              <h2 className="mb-6 text-lg font-bold font-display text-slate-800">
+                Account Settings
+              </h2>
 
-  <form
-    onSubmit={handleUpdateProfile}
-    className="max-w-xl rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-5"
-  >
-    {/* Profile Info */}
-    <div>
-      <h4 className="mb-4 text-sm font-bold text-slate-800">
-        Personal Information
-      </h4>
+              <form
+                onSubmit={handleUpdateProfile}
+                className="max-w-xl rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-5"
+              >
+                {/* Profile Info */}
+                <div>
+                  <h4 className="mb-4 text-sm font-bold text-slate-800">
+                    Personal Information
+                  </h4>
 
-      <div className="space-y-4">
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-600">
-            Full Name
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="form-control"
-            required
-          />
-        </div>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
 
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-600">
-            Email Address
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="form-control"
-            required
-          />
-        </div>
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
 
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-600">
-            Phone Number
-          </label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="form-control"
-            required
-          />
-        </div>
-      </div>
-    </div>
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Phone Number
+                      </label>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="form-control"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
 
-    {/* Divider */}
-    <hr className="border-slate-200" />
+                {/* Divider */}
+                <hr className="border-slate-200" />
 
-    {/* Password Section */}
-    <div>
-      <h4 className="mb-4 text-sm font-bold text-slate-800">
-        Update Password
-      </h4>
+                {/* Password Section */}
+                <div>
+                  <h4 className="mb-4 text-sm font-bold text-slate-800">
+                    Update Password
+                  </h4>
 
-      <div className="space-y-4">
-        {/* New Password */}
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-600">
-            New Password
-          </label>
+                  <div className="space-y-4">
+                    {/* New Password */}
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        New Password
+                      </label>
 
-          <div className="relative">
-            <input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Leave blank to keep current"
-              className="form-control pr-10"
-            />
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Leave blank to keep current"
+                          className="form-control pr-10"
+                        />
 
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              {showPassword ? (
-                <EyeOff size={16} />
-              ) : (
-                <Eye size={16} />
-              )}
-            </button>
-          </div>
-        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
 
-        {/* Confirm Password */}
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-600">
-            Confirm New Password
-          </label>
+                    {/* Confirm Password */}
+                    <div>
+                      <label className="mb-2 block text-xs font-medium text-slate-600">
+                        Confirm New Password
+                      </label>
 
-          <div className="relative">
-            <input
-              type={showConfirmPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) =>
-                setConfirmPassword(e.target.value)
-              }
-              placeholder="Re-enter password"
-              className="form-control pr-10"
-            />
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? "text" : "password"}
+                          value={confirmPassword}
+                          onChange={(e) =>
+                            setConfirmPassword(e.target.value)
+                          }
+                          placeholder="Re-enter password"
+                          className="form-control pr-10"
+                        />
 
-            <button
-              type="button"
-              onClick={() =>
-                setShowConfirmPassword(!showConfirmPassword)
-              }
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              {showConfirmPassword ? (
-                <EyeOff size={16} />
-              ) : (
-                <Eye size={16} />
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowConfirmPassword(!showConfirmPassword)
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-    {/* Save Button */}
-    <button
-      type="submit"
-      disabled={updatingProfile}
-      className={`w-full rounded-xl bg-secondary py-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-secondary/95 ${
-        updatingProfile
-          ? "cursor-not-allowed opacity-40"
-          : ""
-      }`}
-    >
-      {updatingProfile ? (
-        <div className="spinner mx-auto"></div>
-      ) : (
-        "Save Profile Changes"
-      )}
-    </button>
-  </form>
-</div>
+                {/* Save Button */}
+                <button
+                  type="submit"
+                  disabled={updatingProfile}
+                  className={`w-full rounded-xl bg-secondary py-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-secondary/95 ${updatingProfile
+                      ? "cursor-not-allowed opacity-40"
+                      : ""
+                    }`}
+                >
+                  {updatingProfile ? (
+                    <div className="spinner mx-auto"></div>
+                  ) : (
+                    "Save Profile Changes"
+                  )}
+                </button>
+              </form>
+            </div>
           )}
         </main>
       </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiCall } from '../utils/api.js';
 import { toast } from 'sonner';
+import { openRazorpayPayment } from '../utils/razorpay.js';
 import ButtonLoader from '../components/ButtonLoader.jsx';
 
 const OrderDetails = () => {
@@ -99,22 +100,11 @@ const OrderDetails = () => {
     }
   };
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
   const handlePayNow = async () => {
     if (!order || order.orderStatus !== 'Pending') return;
-    
+
     const isSimulated = order.paymentResult?.orderId?.startsWith('order_sim_');
-    
+
     if (isSimulated) {
       setShowSimModal(true);
       return;
@@ -122,61 +112,25 @@ const OrderDetails = () => {
 
     setPaying(true);
     try {
-      const scriptLoaded = await loadRazorpayScript();
-      if (!scriptLoaded) {
-        toast.error('Failed to load Razorpay SDK. Check connection.');
-        setPaying(false);
-        return;
-      }
-
-      const options = {
-        key: order.razorpayKeyId || 'rzp_test_simulatedkeyid',
+      await openRazorpayPayment({
+        key: order.razorpayKeyId,
         amount: (order.totalPrice - order.codAmountRemaining) * 100, // convert to paise
         currency: 'INR',
-        name: 'Keep It',
+        orderId: order.paymentResult.orderId,
         description: `Retry Payment for Order #${order._id.substring(18)}`,
-        order_id: order.paymentResult.orderId,
-        handler: async (response) => {
-          setPaying(true);
-          try {
-            const verifyRes = await apiCall('/orders/verify', {
-              method: 'POST',
-              body: {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              }
-            });
-
-            if (verifyRes.success) {
-              toast.success('Payment successful! Order processed.');
-              fetchOrderDetails();
-            } else {
-              toast.error('Payment verification failed.');
-            }
-          } catch (verifyErr) {
-            toast.error(verifyErr.message || 'Payment verification failed');
-          } finally {
-            setPaying(false);
-          }
-        },
         prefill: {
           name: order.user?.name,
           email: order.user?.email
         },
-        theme: {
-          color: '#6366f1'
+        onSuccess: async () => {
+          fetchOrderDetails();
         },
-        modal: {
-          ondismiss: () => {
-             toast.warning('Payment cancelled by customer');
-             setPaying(false);
-          }
-        }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
+        onDismiss: () => {
+          setPaying(false);
+        },
+        onStart: () => setPaying(true),
+        onEnd: () => setPaying(false)
+      });
     } catch (err) {
       toast.error(err.message || 'Failed to trigger payment modal');
       setPaying(false);
@@ -222,7 +176,7 @@ const OrderDetails = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <ButtonLoader/>
+        <ButtonLoader />
       </div>
     );
   }
@@ -394,17 +348,17 @@ const OrderDetails = () => {
             {order.paymentMethod === 'COD' ? (
               <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-3.5 mt-3 space-y-2 text-left">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Booking Fee Paid (Online):</span>
+                  <span className="text-slate-500 font-medium text-sm">Booking Fee Paid (Online):</span>
                   <span className="text-secondary font-bold">₹{(order.amountPaid || 0).toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Cash on Delivery (COD) Due:</span>
+                  <span className="text-slate-500 font-medium text-sm">Cash on Delivery (COD) Due:</span>
                   <span className="text-amber-600 font-extrabold">₹{(order.codAmountRemaining || 0).toLocaleString('en-IN')}</span>
                 </div>
               </div>
             ) : (
               <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-3.5 mt-3 text-left flex justify-between">
-                <span className="text-slate-500 font-medium">Amount Paid Online:</span>
+                <span className="text-slate-500 font-medium text-sm">Amount Paid Online:</span>
                 <span className="text-secondary font-bold">₹{(order.amountPaid || 0).toLocaleString('en-IN')}</span>
               </div>
             )}
@@ -419,8 +373,7 @@ const OrderDetails = () => {
               <p className="font-semibold text-slate-800">{order.user?.name}</p>
               <p>{order.shippingAddress?.street}</p>
               {order.shippingAddress?.landmark && <p><span className="font-semibold text-slate-600">Landmark:</span> {order.shippingAddress.landmark}</p>}
-              <p>{order.shippingAddress?.city}, {order.shippingAddress?.state} - {order.shippingAddress?.postalCode}</p>
-              <p>{order.shippingAddress?.country}</p>
+              <p>{order.shippingAddress?.city}, {order.shippingAddress?.state} - {order.shippingAddress?.postalCode}, {order.shippingAddress?.country}</p>
             </div>
           </div>
 

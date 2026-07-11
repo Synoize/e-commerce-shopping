@@ -255,13 +255,25 @@ export const cancelOrder = async (req, res, next) => {
   }
 };
 
-// @desc    Get user orders
-// @route   GET /api/orders/myorders
-// @access  Private
 export const getMyOrders = async (req, res, next) => {
   try {
     const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
-    const formattedOrders = orders.map(order => updatedProductDetails(order));
+    
+    // Filter to ensure only the latest Pending order is included in the list, hiding older Pending ones
+    let hasPending = false;
+    const filteredOrders = [];
+    for (const order of orders) {
+      if (order.orderStatus === 'Pending') {
+        if (!hasPending) {
+          filteredOrders.push(order);
+          hasPending = true;
+        }
+      } else {
+        filteredOrders.push(order);
+      }
+    }
+
+    const formattedOrders = filteredOrders.map(order => updatedProductDetails(order));
     res.json(formattedOrders);
   } catch (error) {
     next(error);
